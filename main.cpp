@@ -21,16 +21,20 @@ struct Ball {
   int vx;
   int vy;
 };
-void drawBoard(int ballx, int bally, int paddleX, int paddleY, int width,
-               int height) {
+struct Paddle {
+  int x;
+  int y;
+  int width;
+};
+void drawBoard(const Ball &ball, const Paddle &paddle, int width, int height) {
 
   for (int y = 0; y < height; y++) {
     for (int x = 0; x < width; x++) {
-      if (x == ballx && y == bally) {
+      if (x == ball.x && y == ball.y) {
         std::cout << 'O';
-      } else if (y == paddleY && (x >= paddleX - 5 && x <= paddleX + 5)) {
+      } else if (y == paddle.y && (x >= paddle.x - 5 && x <= paddle.x + 5)) {
         std::cout << '=';
-      } else if (y == 0 || y == height - 1) {
+      } else if (y == 0 || y == height - 1 || x == 0 || x == width - 1) {
         std::cout << '#';
       } else {
         std::cout << ' ';
@@ -42,15 +46,19 @@ void drawBoard(int ballx, int bally, int paddleX, int paddleY, int width,
 int main() {
   const int HEIGHT = 40;
   const int WIDTH = 160;
+  // Game Objects
   Ball ball{WIDTH / 2, HEIGHT / 2, 1, 1};
-  int paddleX = WIDTH / 2;
-  int paddleY = HEIGHT - 2;
+  Paddle paddle{WIDTH / 2, HEIGHT - 2, 11};
+
+  // Control Variables for game
+  int step = 4; // How much the paddle will move
+  int halfWidth = paddle.width / 2;
 
   enableRawMode();
 
   while (1) {
     std::cout << "\033[2J\033[H";
-    drawBoard(ball.x, ball.y, paddleX, paddleY, WIDTH, HEIGHT);
+    drawBoard(ball, paddle, WIDTH, HEIGHT);
     // Paddle Movement Non blocking code
     char c = 0;
     if (read(STDIN_FILENO, &c, 1) == 1) {
@@ -60,43 +68,47 @@ int main() {
         return 0;
       }
       bool moved = false;
-      int step = 4; // How much the paddle will move
       if (c == 'a') {
-        paddleX -= step;
+        paddle.x -= step;
         moved = true;
       } else if (c == 'd') {
-        paddleX += step;
+        paddle.x += step;
         moved = true;
       }
       if (moved) {
-        if (paddleX < 5) {
-          paddleX = 5;
-        } else if (paddleX > WIDTH - 6) {
-          paddleX = WIDTH - 6;
+        if (paddle.x < halfWidth) {
+          paddle.x = halfWidth;
+        } else if (paddle.x > WIDTH - halfWidth - 1) {
+          paddle.x = WIDTH - halfWidth - 1;
         }
       }
     }
     // Ball movement
     ball.x += ball.vx;
     ball.y += ball.vy;
-    // for wall intersect
-    if (ball.x <= 0 || ball.x >= WIDTH - 1) {
+    // Bounce from side walls
+    if (ball.x <= 1 || ball.x >= WIDTH - 1) {
       ball.vx *= -1;
-      if (ball.x <= 0)
-        ball.x = 0;
-      if (ball.x >= WIDTH - 1)
-        ball.x = WIDTH - 1;
+      if (ball.x <= 1)
+        ball.x = 1;
+      if (ball.x >= WIDTH - 2)
+        ball.x = WIDTH - 2;
     }
-    if (ball.y <= 0 || ball.y >= HEIGHT - 1) {
+    if (ball.y >= HEIGHT - 1) {
+      break; // Game over
+    }
+    // Bounce from top wall
+    if (ball.y <= 1) {
       ball.vy *= -1;
     }
     // for paddle intersect
-    else if (ball.y == paddleY - 1 && ball.x >= paddleX - 5 &&
-             ball.x <= paddleX + 5) {
+    if (ball.y == paddle.y - 1 && ball.x >= paddle.x - paddle.width / 2 &&
+        ball.x <= paddle.x + paddle.width / 2) {
       ball.vy *= -1;
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
   }
   disableRawMode();
+  std::cout << "GAME OVER\n";
   return 0;
 }
