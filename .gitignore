@@ -1,4 +1,9 @@
-*
-!/**/
-!*.*
-!*/
+# Object files
+*.o
+
+# Executables
+brickbreaker
+main
+
+# Build directories
+build/

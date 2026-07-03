@@ -1,68 +1,11 @@
+#include "input.h"
+#include "objects.h"
+#include "renderer.h"
 #include <chrono>
 #include <fcntl.h>
 #include <iostream>
-#include <termios.h>
 #include <thread>
 #include <unistd.h>
-#include <vector>
-struct termios orig_termios;
-void enableRawMode() {
-  tcgetattr(STDIN_FILENO, &orig_termios);
-  struct termios raw = orig_termios;
-  raw.c_lflag &= ~(ICANON | ECHO);
-  raw.c_cc[VMIN] = 0;
-  raw.c_cc[VTIME] = 0;
-  tcsetattr(STDIN_FILENO, TCSAFLUSH, &raw);
-}
-void disableRawMode() { tcsetattr(STDIN_FILENO, TCSAFLUSH, &orig_termios); }
-
-struct Ball {
-  int x;
-  int y;
-  int vx;
-  int vy;
-};
-
-struct Paddle {
-  int x;
-  int y;
-  int width;
-};
-
-struct Brick {
-  int x;
-  int y;
-  bool alive;
-};
-
-void drawBoard(const Ball &ball, const Paddle &paddle,
-               const std::vector<Brick> &bricks, int width, int height) {
-  for (int y = 0; y < height; y++) {
-    for (int x = 0; x < width; x++) {
-      if (x == ball.x && y == ball.y) {
-        std::cout << 'O';
-      } else if (y == paddle.y && (x >= paddle.x - 5 && x <= paddle.x + 5)) {
-        std::cout << '=';
-      } else if (y == 0 || y == height - 1 || x == 0 || x == width - 1) {
-        std::cout << '#';
-      } else {
-        bool isBrick = false;
-        for (const Brick &brick : bricks) {
-          if (brick.alive && y == brick.y && x >= brick.x && x < brick.x + 5) {
-            isBrick = true;
-            break;
-          }
-        }
-        if (isBrick) {
-          std::cout << '=';
-        } else {
-          std::cout << ' ';
-        }
-      }
-    }
-    std::cout << '\n';
-  }
-}
 int main() {
   const int HEIGHT = 40;
   const int WIDTH = 160;
@@ -70,11 +13,12 @@ int main() {
   Ball ball{WIDTH / 2, HEIGHT / 2, 1, 1};
   Paddle paddle{WIDTH / 2, HEIGHT - 2, 11};
 
-  // Bricks
+  // Seeding Bricks
   std::vector<Brick> bricks;
   for (int row = 0; row < 5; row++) {
     for (int col = 0; col < 10; col++) {
-      bricks.push_back({5 + col * 15, 2 + row * 2, true});
+      bricks.push_back(
+          {5 + col * 15, 2 + row * 2, 5, true}); // change brick width from here
     }
   }
 
@@ -134,11 +78,13 @@ int main() {
         ball.x <= paddle.x + paddle.width / 2) {
       ball.vy *= -1;
     }
+    // Brick collision
     for (Brick &brick : bricks) {
       if (!brick.alive) {
         continue;
       }
-      if (ball.y == brick.y && ball.x >= brick.x && ball.x < brick.x + 5) {
+      if (ball.y == brick.y && ball.x >= brick.x &&
+          ball.x < brick.x + brick.width) {
         brick.alive = false;
         ball.vy *= -1;
         break;
